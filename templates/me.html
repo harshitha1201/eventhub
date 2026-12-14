@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}My Page{% endblock %}
+{% block content %}
+<h1>{{ current_user.name }}</h1>
+<p class="muted">{{ current_user.email }} · {{ current_user.major }} · member since {{ current_user.created_at[:10] }}</p>
+
+<div class="grid3">
+  <div class="card stat"><div class="num">{{ stats.n }}</div><div>registrations ({{ stats.upcoming or 0 }} upcoming)</div></div>
+  <div class="card stat"><div class="num">${{ '%.2f'|format(stats.spent) }}</div><div>total spent on tickets</div></div>
+  <div class="card stat"><div class="num">{{ fav.name if fav else '—' }}</div><div>favorite category</div></div>
+</div>
+
+<div class="card">
+  <h2>My registrations</h2>
+  <table class="data">
+    <thead><tr><th>Event</th><th>When</th><th>Category</th><th>Organizer</th><th>Venue</th><th>Paid</th><th></th></tr></thead>
+    <tbody>
+    {% for r in regs %}
+      <tr class="{{ 'past' if r.start_time < now }}">
+        <td><a href="{{ url_for('event_detail', event_id=r.event_id) }}">{{ r.title }}</a></td>
+        <td>{{ r.start_time }}</td><td>{{ r.category }}</td><td>{{ r.organizer }}</td><td>{{ r.venue }}</td>
+        <td>{{ 'Free' if r.ticket_price==0 else '$%.2f'|format(r.ticket_price) }}</td>
+        <td>{% if r.start_time >= now %}
+          <form method="post" action="{{ url_for('cancel', event_id=r.event_id) }}"><button class="danger small">Cancel</button></form>
+        {% else %}<a href="{{ url_for('event_detail', event_id=r.event_id) }}#review" class="small">Review</a>{% endif %}</td>
+      </tr>
+    {% else %}<tr><td colspan="7" class="muted">No registrations yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h2>My activity <small>(MongoDB · index <code>user_timeline</code>)</small></h2>
+    <form method="get" class="filters">
+      <select name="action" onchange="this.form.submit()">
+        <option value="">All actions</option>
+        {% for a in ['view_event','search','register','cancel_registration','post_review','create_event','edit_event','delete_event'] %}
+          <option value="{{ a }}" {{ 'selected' if action==a }}>{{ a }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    <ul class="timeline">
+      {% for a in activity %}
+        <li><small class="muted">{{ a.ts.strftime('%Y-%m-%d %H:%M') }}</small>
+          <span class="pill">{{ a.action }}</span>
+          {% if a.event_id %}{% if titles.get(a.event_id) %}<a href="{{ url_for('event_detail', event_id=a.event_id) }}">{{ titles[a.event_id] }}</a>{% else %}event #{{ a.event_id }} (deleted){% endif %}{% endif %}
+          {% if a.metadata %}<small class="muted">{{ a.metadata }}</small>{% endif %}
+        </li>
+      {% else %}<li class="muted">No activity.</li>{% endfor %}
+    </ul>
+  </div>
+  <div class="card">
+    <h2>My reviews <small>(MongoDB)</small></h2>
+    {% for r in my_reviews %}
+      <div class="review"><strong>{{ '★' * r.rating }}</strong>
+        <a href="{{ url_for('event_detail', event_id=r.event_id) }}">{{ titles.get(r.event_id, 'deleted event') }}</a>
+        <div>{{ r.comment }}</div></div>
+    {% else %}<p class="muted">No reviews yet.</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}

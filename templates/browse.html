@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Browse{% endblock %}
+{% block content %}
+<h1>Browse Events</h1>
+<form class="filters card" method="get">
+  <input type="text" name="q" placeholder="Search title or description…" value="{{ f.q }}">
+  <select name="category">
+    <option value="">All categories</option>
+    {% for c in categories %}<option value="{{ c.category_id }}" {{ 'selected' if f.category==c.category_id|string }}>{{ c.name }}</option>{% endfor %}
+  </select>
+  <select name="org">
+    <option value="">All organizers</option>
+    {% for o in organizers %}<option value="{{ o.org_id }}" {{ 'selected' if f.org==o.org_id|string }}>{{ o.name }}</option>{% endfor %}
+  </select>
+  <select name="when">
+    <option value="">Any time</option>
+    <option value="upcoming" {{ 'selected' if f.when=='upcoming' }}>Upcoming</option>
+    <option value="past" {{ 'selected' if f.when=='past' }}>Past</option>
+  </select>
+  <label>From <input type="date" name="start" value="{{ f.start }}"></label>
+  <label>To <input type="date" name="end" value="{{ f.end }}"></label>
+  <select name="sort">
+    <option value="date" {{ 'selected' if f.sort in ('', 'date') }}>Sort: Date</option>
+    <option value="popular" {{ 'selected' if f.sort=='popular' }}>Sort: Most registered</option>
+    <option value="fill" {{ 'selected' if f.sort=='fill' }}>Sort: Fill rate</option>
+    <option value="price" {{ 'selected' if f.sort=='price' }}>Sort: Price</option>
+  </select>
+  <button type="submit">Apply</button>
+  <a class="btn ghost" href="{{ url_for('browse') }}">Reset</a>
+</form>
+
+<p class="muted">{{ events|length }} event(s) found</p>
+<table class="data">
+  <thead><tr><th>Event</th><th>When</th><th>Category</th><th>Organizer</th><th>Venue</th>
+    <th>Seats</th><th>Price</th><th>Rating <small>(MongoDB)</small></th></tr></thead>
+  <tbody>
+  {% for e in events %}
+    {% set r = ratings.get(e.event_id) %}
+    <tr class="{{ 'past' if e.start_time < now }}">
+      <td><a href="{{ url_for('event_detail', event_id=e.event_id) }}">{{ e.title }}</a></td>
+      <td>{{ e.start_time }}</td>
+      <td><span class="pill">{{ e.category }}</span></td>
+      <td>{{ e.organizer }}</td>
+      <td>{{ e.venue }}</td>
+      <td>
+        <div class="bar"><div style="width: {{ (100 * e.registered / e.capacity)|round }}%"></div></div>
+        <small>{{ e.registered }}/{{ e.capacity }}</small>
+      </td>
+      <td>{{ 'Free' if e.price == 0 else '$%.2f'|format(e.price) }}</td>
+      <td>{% if r %}★ {{ '%.2f'|format(r.avg) }} <small class="muted">({{ r.n }})</small>{% else %}<span class="muted">—</span>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="muted">No events match your filters.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

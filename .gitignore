@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+eventhub.db
+.venv/

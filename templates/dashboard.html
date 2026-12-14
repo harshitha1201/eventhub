@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Analytics Dashboard</h1>
+<form class="filters card" method="get">
+  <label>From <input type="date" name="start" value="{{ start }}"></label>
+  <label>To <input type="date" name="end" value="{{ end }}"></label>
+  <select name="org">
+    <option value="">All organizers</option>
+    {% for o in organizers %}<option value="{{ o.org_id }}" {{ 'selected' if org==o.org_id|string }}>{{ o.name }}</option>{% endfor %}
+  </select>
+  <label>Min reviews (top-rated) <input type="number" name="min_reviews" min="1" value="{{ min_reviews }}" style="width:5em"></label>
+  <button>Update</button>
+  <a class="btn ghost" href="{{ url_for('dashboard') }}">Reset</a>
+</form>
+
+<div class="grid3">
+  <div class="card stat"><div class="num">{{ totals.regs }}</div><div>registrations in range</div></div>
+  <div class="card stat"><div class="num">${{ '%.0f'|format(totals.revenue) }}</div><div>ticket revenue in range</div></div>
+  <div class="card stat"><div class="num">{{ totals.users }}</div><div>unique attendees · {{ review_total }} reviews</div></div>
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h2>Registrations & revenue by category</h2>
+    <p class="muted small">SQL · registrations ⋈ events ⋈ categories · filtered by registration date &amp; organizer</p>
+    <canvas id="catChart" height="200"></canvas>
+  </div>
+  <div class="card">
+    <h2>Weekly registrations</h2>
+    <p class="muted small">SQL · registrations ⋈ events · grouped by week</p>
+    <canvas id="timeChart" height="200"></canvas>
+  </div>
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h2>Top events by fill rate</h2>
+    <p class="muted small">SQL · events ⋈ venues ⋈ organizers ⟕ registrations · events starting in range</p>
+    <table class="data">
+      <thead><tr><th>#</th><th>Event</th><th>Organizer</th><th>Venue</th><th>Regs</th><th>Fill</th></tr></thead>
+      <tbody>{% for e in top_events %}
+        <tr><td>{{ loop.index }}</td><td><a href="{{ url_for('event_detail', event_id=e.event_id) }}">{{ e.title }}</a></td>
+          <td>{{ e.organizer }}</td><td>{{ e.venue }}</td><td>{{ e.regs }}/{{ e.capacity }}</td><td>{{ e.fill }}%</td></tr>
+      {% else %}<tr><td colspan="6" class="muted">No events in range.</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Organizer leaderboard</h2>
+    <p class="muted small">SQL · organizers ⟕ events ⟕ registrations · RANK() OVER revenue</p>
+    <table class="data">
+      <thead><tr><th>Rank</th><th>Organizer</th><th>Events</th><th>Regs</th><th>Revenue</th></tr></thead>
+      <tbody>{% for o in leaderboard %}
+        <tr><td>{{ o.rnk }}</td><td>{{ o.name }}</td><td>{{ o.events }}</td><td>{{ o.regs }}</td><td>${{ '%.0f'|format(o.revenue) }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h2>Top-rated events</h2>
+    <p class="muted small">MongoDB · reviews.aggregate($group by event_id → $avg rating, $match n ≥ {{ min_reviews }})</p>
+    <canvas id="ratedChart" height="220"></canvas>
+  </div>
+  <div class="card">
+    <h2>Most common review tags</h2>
+    <p class="muted small">MongoDB · reviews.aggregate($unwind tags → $group → $sort)</p>
+    <canvas id="tagChart" height="220"></canvas>
+  </div>
+</div>
+
+<script>
+const byCat = {{ by_cat|tojson }}, timeline = {{ timeline|tojson }};
+const rated = {{ top_rated|tojson }}, tags = {{ tags|tojson }};
+new Chart(document.getElementById('catChart'), {
+  type: 'bar',
+  data: { labels: byCat.map(r => r.name), datasets: [
+    { label: 'Registrations', data: byCat.map(r => r.regs), backgroundColor: '#4f6bed', yAxisID: 'y' },
+    { label: 'Revenue ($)', data: byCat.map(r => r.revenue), backgroundColor: '#f2a541', yAxisID: 'y1' } ] },
+  options: { scales: { y: { beginAtZero: true, position: 'left' }, y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false } } } }
+});
+new Chart(document.getElementById('timeChart'), {
+  type: 'line',
+  data: { labels: timeline.map(r => r.week), datasets: [{ label: 'Registrations / week', data: timeline.map(r => r.regs), borderColor: '#4f6bed', backgroundColor: 'rgba(79,107,237,.15)', fill: true, tension: .3 }] },
+  options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+});
+new Chart(document.getElementById('ratedChart'), {
+  type: 'bar',
+  data: { labels: rated.map(r => r.title), datasets: [{ label: 'Avg rating', data: rated.map(r => r.avg.toFixed(2)), backgroundColor: '#2bb673' }] },
+  options: { indexAxis: 'y', plugins: { legend: { display: false }, tooltip: { callbacks: { afterLabel: (c) => rated[c.dataIndex].n + ' reviews' } } }, scales: { x: { min: 1, max: 5 } } }
+});
+new Chart(document.getElementById('tagChart'), {
+  type: 'bar',
+  data: { labels: tags.map(t => t._id), datasets: [{ label: 'Mentions', data: tags.map(t => t.n), backgroundColor: '#9b5de5' }] },
+  options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+});
+</script>
+{% endblock %}

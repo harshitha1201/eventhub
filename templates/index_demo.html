@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Index Demo{% endblock %}
+{% block content %}
+<h1>MongoDB Index Demo</h1>
+<p class="muted">Runs the same query twice with <code>explain("executionStats")</code>: once using the secondary index, once forced to a full collection scan with <code>hint({$natural: 1})</code>.</p>
+
+<form class="filters card" method="get">
+  <select name="pattern" onchange="this.form.value.value=''; this.form.submit()">
+    <option value="reviews" {{ 'selected' if pattern=='reviews' }}>Recent reviews for an event</option>
+    <option value="activity" {{ 'selected' if pattern=='activity' }}>Activity timeline for a user</option>
+    <option value="tags" {{ 'selected' if pattern=='tags' }}>Reviews with a tag</option>
+  </select>
+  <label>{{ key }} <input name="value" value="{{ value }}"></label>
+  <button>Explain</button>
+</form>
+
+<div class="card">
+  <h2>Access pattern</h2>
+  <p>{{ desc }}</p>
+  <pre>db.{{ coll }}.find({{ flt|tojson }}).sort({{ sort|tojson }}).limit(20)</pre>
+  <p>Index used: <code>{{ idx }}</code> on <code>{{ indexes[coll][idx]['key'] if idx in indexes[coll] else '(missing — run seed_mongo.py)' }}</code></p>
+</div>
+
+{% if error %}
+  <div class="flash error">Explain failed: {{ error }}</div>
+{% else %}
+<div class="grid2">
+  {% for label, r in [('With index (' ~ idx ~ ')', with_idx), ('Without index (COLLSCAN)', without_idx)] %}
+  <div class="card {{ 'good' if loop.first else 'bad' }}">
+    <h2>{{ label }}</h2>
+    <table class="data kv">
+      <tr><th>Plan stages</th><td><code>{{ r.stages }}</code></td></tr>
+      <tr><th>Documents returned</th><td>{{ r.nReturned }}</td></tr>
+      <tr><th>Index keys examined</th><td>{{ r.keys }}</td></tr>
+      <tr><th>Documents examined</th><td><strong>{{ r.docs }}</strong></td></tr>
+      <tr><th>Execution time (ms)</th><td>{{ r.ms }}</td></tr>
+    </table>
+  </div>
+  {% endfor %}
+</div>
+{% if with_idx and without_idx and with_idx.docs is not none %}
+<div class="card">
+  <strong>Result:</strong> the index reduced documents examined from {{ without_idx.docs }} to {{ with_idx.docs }}
+  {% if with_idx.docs %}({{ (without_idx.docs / with_idx.docs)|round(1) }}× fewer){% endif %},
+  and the sort {{ 'still needs an in-memory SORT stage' if with_idx.has_sort else 'is satisfied by index order (no in-memory SORT stage)' }}{% if without_idx.has_sort %}, while the collection scan must sort in memory{% endif %}.
+</div>
+{% endif %}
+{% endif %}
+
+<div class="card">
+  <h2>All secondary indexes</h2>
+  <table class="data">
+    <thead><tr><th>Collection</th><th>Docs</th><th>Index</th><th>Key</th></tr></thead>
+    <tbody>
+    {% for c, idxs in indexes.items() %}{% for name, info in idxs.items() %}
+      <tr><td>{{ c }}</td><td>{{ counts[c] }}</td><td><code>{{ name }}</code></td><td><code>{{ info['key'] }}</code></td></tr>
+    {% endfor %}{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ 'New Event' if mode=='new' else 'Edit Event' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Create an Event' if mode=='new' else 'Edit Event' }}</h1>
+<form method="post" class="card stack narrow">
+  <label>Title <input name="title" value="{{ ev.title or '' }}" required></label>
+  <label>Description <textarea name="description" rows="3">{{ ev.description or '' }}</textarea></label>
+  <div class="row">
+    <label>Organizer
+      <select name="org_id">{% for o in organizers %}<option value="{{ o.org_id }}" {{ 'selected' if ev.org_id==o.org_id }}>{{ o.name }}</option>{% endfor %}</select>
+    </label>
+    <label>Category
+      <select name="category_id">{% for c in categories %}<option value="{{ c.category_id }}" {{ 'selected' if ev.category_id==c.category_id }}>{{ c.name }}</option>{% endfor %}</select>
+    </label>
+  </div>
+  <label>Venue
+    <select name="venue_id">{% for v in venues %}<option value="{{ v.venue_id }}" {{ 'selected' if ev.venue_id==v.venue_id }}>{{ v.name }} — {{ v.building }} (max {{ v.capacity }})</option>{% endfor %}</select>
+  </label>
+  <div class="row">
+    <label>Start <input type="datetime-local" name="start_time" value="{{ ev.start_time or '' }}" required></label>
+    <label>Capacity <input type="number" name="capacity" min="1" value="{{ ev.capacity or '' }}" required></label>
+    <label>Price ($) <input type="number" name="price" min="0" step="0.01" value="{{ ev.price if ev.price is not none else 0 }}"></label>
+  </div>
+  <div class="row">
+    <button type="submit">{{ 'Create event' if mode=='new' else 'Save changes' }}</button>
+    <a class="btn ghost" href="{{ url_for('event_detail', event_id=ev.event_id) if mode=='edit' else url_for('browse') }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

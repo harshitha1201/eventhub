@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}{{ ev.title }}{% endblock %}
+{% block content %}
+<div class="head-row">
+  <div>
+    <h1>{{ ev.title }}</h1>
+    <p class="muted"><span class="pill">{{ ev.category }}</span> · {{ ev.start_time }} · {{ ev.venue }} ({{ ev.building }}) · by {{ ev.organizer }}</p>
+  </div>
+  <div class="actions">
+    <a class="btn ghost" href="{{ url_for('event_edit', event_id=ev.event_id) }}">Edit</a>
+    <form method="post" action="{{ url_for('event_delete', event_id=ev.event_id) }}" onsubmit="return confirm('Delete this event and all its registrations and reviews?')">
+      <button class="danger">Delete</button>
+    </form>
+  </div>
+</div>
+
+<div class="grid3">
+  <div class="card stat"><div class="num">{{ ev.registered }}/{{ ev.capacity }}</div><div>registered ({{ (100*ev.registered/ev.capacity)|round(1) }}%)</div></div>
+  <div class="card stat"><div class="num">{{ 'Free' if ev.price==0 else '$%.2f'|format(ev.price) }}</div><div>ticket · ${{ '%.2f'|format(ev.revenue) }} revenue</div></div>
+  <div class="card stat"><div class="num">{% if summary %}★ {{ '%.2f'|format(summary.avg) }}{% else %}—{% endif %}</div><div>{{ summary.n if summary else 0 }} reviews (MongoDB)</div></div>
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h2>About</h2>
+    <p>{{ ev.description or 'No description.' }}</p>
+    <p class="muted">Contact: {{ ev.contact_email }} · Venue capacity {{ ev.venue_capacity }}</p>
+    {% if ev.start_time >= now %}
+      {% if is_registered %}
+        <form method="post" action="{{ url_for('cancel', event_id=ev.event_id) }}"><button class="danger">Cancel my registration</button></form>
+      {% elif ev.registered >= ev.capacity %}
+        <button disabled>Event full</button>
+      {% else %}
+        <form method="post" action="{{ url_for('register', event_id=ev.event_id) }}"><button>Register{{ '' if ev.price==0 else ' · $%.2f'|format(ev.price) }}</button></form>
+      {% endif %}
+    {% else %}
+      <p class="muted">This event has already taken place.{% if is_registered %} You attended.{% endif %}</p>
+    {% endif %}
+    <h3>Recent registrants</h3>
+    <ul class="plain">
+      {% for a in attendees %}<li>{{ a.name }} <small class="muted">· {{ a.major }} · {{ a.registered_at }}</small></li>{% else %}<li class="muted">None yet.</li>{% endfor %}
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Rating distribution</h2>
+    <canvas id="distChart" height="160"></canvas>
+    <h3>Top tags</h3>
+    <div class="tags">
+      <a href="{{ url_for('event_detail', event_id=ev.event_id) }}" class="pill {{ 'on' if not tag }}">all</a>
+      {% for t in tag_counts %}
+        <a href="{{ url_for('event_detail', event_id=ev.event_id, tag=t._id) }}" class="pill {{ 'on' if tag==t._id }}">{{ t._id }} ({{ t.n }})</a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h2>Reviews {% if tag %}<small>tagged “{{ tag }}”</small>{% endif %}</h2>
+    <p class="muted small">Query: <code>reviews.find({event_id: {{ ev.event_id }}{% if tag %}, tags: "{{ tag }}"{% endif %}}).sort({created_at: -1}).limit(20)</code> — uses index <code>event_recent_reviews</code></p>
+    {% for r in reviews %}
+      <div class="review">
+        <div><strong>{{ '★' * r.rating }}{{ '☆' * (5 - r.rating) }}</strong> {{ r.user_name }} <small class="muted">{{ r.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+          {% if r.would_recommend %}<span class="pill on">recommends</span>{% endif %}
+          {% if r.photos %}<span class="pill">📷 {{ r.photos|length }}</span>{% endif %}</div>
+        <div>{{ r.comment }}</div>
+        <div class="tags">{% for t in r.tags %}<span class="pill small">{{ t }}</span>{% endfor %}</div>
+      </div>
+    {% else %}
+      <p class="muted">No reviews yet.</p>
+    {% endfor %}
+  </div>
+  <div class="card">
+    <h2>Write a review</h2>
+    {% if can_review %}
+      <form method="post" action="{{ url_for('post_review', event_id=ev.event_id) }}" class="stack">
+        <label>Rating
+          <select name="rating">{% for i in range(5,0,-1) %}<option value="{{ i }}">{{ i }} ★</option>{% endfor %}</select>
+        </label>
+        <label>Comment <textarea name="comment" rows="3" required></textarea></label>
+        <label>Tags (comma separated) <input name="tags" placeholder="fun, free-food, great-speaker"></label>
+        <label class="inline"><input type="checkbox" name="would_recommend" value="1"> I would recommend this</label>
+        <button>Post review</button>
+      </form>
+    {% else %}
+      <p class="muted">Reviews are open to registered attendees after the event takes place.
+        {% if not is_registered %}Switch to a user who attended (see “Recent registrants”) to try it.{% endif %}</p>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+new Chart(document.getElementById('distChart'), {
+  type: 'bar',
+  data: { labels: ['1★','2★','3★','4★','5★'], datasets: [{ label: 'Reviews', data: {{ dist|tojson }}, backgroundColor: '#4f6bed' }] },
+  options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}EventHub{% endblock %} · EventHub</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('browse') }}">Event<span>Hub</span></a>
+  <nav>
+    <a href="{{ url_for('browse') }}" class="{{ 'active' if request.endpoint=='browse' }}">Browse</a>
+    <a href="{{ url_for('event_new') }}" class="{{ 'active' if request.endpoint=='event_new' }}">New Event</a>
+    <a href="{{ url_for('my_page') }}" class="{{ 'active' if request.endpoint=='my_page' }}">My Page</a>
+    <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint=='dashboard' }}">Dashboard</a>
+    <a href="{{ url_for('index_demo') }}" class="{{ 'active' if request.endpoint=='index_demo' }}">Index Demo</a>
+  </nav>
+  <form method="post" action="{{ url_for('switch_user') }}" class="user-switch">
+    <label>Acting as</label>
+    <select name="user_id" onchange="this.form.submit()">
+      {% for u in all_users %}
+        <option value="{{ u.user_id }}" {{ 'selected' if current_user and u.user_id==current_user.user_id }}>{{ u.name }}</option>
+      {% endfor %}
+    </select>
+  </form>
+</header>
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>
